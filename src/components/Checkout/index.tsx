@@ -1,7 +1,7 @@
 import { useState, FormEvent, useEffect } from 'react'
 import { useSelector, useDispatch } from 'react-redux'
 import { RootState } from '../../store'
-import { removeItem } from '../../store/reducers/cart'
+import { removeItem, clearCart } from '../../store/reducers/cart'
 import lixeira from '../../assets/images/lixeira.svg'
 
 import {
@@ -31,24 +31,43 @@ type Props = {
   onClose: () => void
 }
 
+type CheckoutResponse = {
+  orderId: string
+}
+
 const Checkout = ({ isOpen, onClose }: Props) => {
   const dispatch = useDispatch()
   const { items } = useSelector((state: RootState) => state.cart)
 
   const [step, setStep] = useState<'cart' | 'delivery' | 'payment' | 'success'>('cart')
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [requestError, setRequestError] = useState('')
+  const [orderId, setOrderId] = useState('')
+
+  const [receiver, setReceiver] = useState('')
+  const [address, setAddress] = useState('')
+  const [city, setCity] = useState('')
+  const [cep, setCep] = useState('')
+  const [number, setNumber] = useState('')
+  const [complement, setComplement] = useState('')
+
+  const [cardName, setCardName] = useState('')
+  const [cardNumber, setCardNumber] = useState('')
+  const [cvv, setCvv] = useState('')
+  const [expiresMonth, setExpiresMonth] = useState('')
+  const [expiresYear, setExpiresYear] = useState('')
 
   useEffect(() => {
     if (!isOpen) {
       setStep('cart')
+      setRequestError('')
+      setOrderId('')
     }
   }, [isOpen])
 
   if (!isOpen) return null
 
-  const totalValue = items.reduce(
-    (acc, item) => acc + item.preco * item.quantidade,
-    0
-  )
+  const totalValue = items.reduce((acc, item) => acc + item.preco * item.quantidade, 0)
 
   const formatPrice = (price: number) => {
     return new Intl.NumberFormat('pt-BR', {
@@ -57,15 +76,69 @@ const Checkout = ({ isOpen, onClose }: Props) => {
     }).format(price)
   }
 
-  const handleFinish = (e: FormEvent) => {
+  const handleFinish = async (e: FormEvent) => {
     e.preventDefault()
     e.stopPropagation()
-    setStep('success')
+    setRequestError('')
+    setIsSubmitting(true)
+
+    try {
+      const response = await fetch('https://api-ebac.vercel.app/api/efood/checkout', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          products: items.map((item) => ({
+            id: item.id,
+            price: item.preco
+          })),
+          delivery: {
+            receiver,
+            address: {
+              description: address,
+              city,
+              zipCode: cep,
+              number: Number(number),
+              complement
+            }
+          },
+          payment: {
+            card: {
+              name: cardName,
+              number: cardNumber,
+              code: Number(cvv),
+              expires: {
+                month: Number(expiresMonth),
+                year: Number(expiresYear)
+              }
+            }
+          }
+        })
+      })
+
+      if (!response.ok) {
+        throw new Error('Falha ao finalizar pedido')
+      }
+
+      const data = (await response.json()) as CheckoutResponse
+      setOrderId(data.orderId)
+      setStep('success')
+    } catch {
+      setRequestError('Não foi possível finalizar o pedido. Tente novamente.')
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   const handleClose = () => {
     setStep('cart')
     onClose()
+  }
+
+  const handleConclude = () => {
+    dispatch(clearCart())
+    handleClose()
   }
 
   return (
@@ -109,32 +182,37 @@ const Checkout = ({ isOpen, onClose }: Props) => {
         {step === 'delivery' && (
           <>
             <Title>Entrega</Title>
-            <DeliveryForm onSubmit={(e) => { e.preventDefault(); setStep('payment') }}>
+            <DeliveryForm
+              onSubmit={(e) => {
+                e.preventDefault()
+                setStep('payment')
+              }}
+            >
               <Field>
                 <label htmlFor="receiver">Quem irá receber</label>
-                <input id="receiver" type="text" required />
+                <input id="receiver" type="text" value={receiver} onChange={(e) => setReceiver(e.target.value)} required />
               </Field>
               <Field>
                 <label htmlFor="address">Endereço</label>
-                <input id="address" type="text" required />
+                <input id="address" type="text" value={address} onChange={(e) => setAddress(e.target.value)} required />
               </Field>
               <Field>
                 <label htmlFor="city">Cidade</label>
-                <input id="city" type="text" required />
+                <input id="city" type="text" value={city} onChange={(e) => setCity(e.target.value)} required />
               </Field>
               <TwoColumns>
                 <Field>
                   <label htmlFor="cep">CEP</label>
-                  <input id="cep" type="text" required />
+                  <input id="cep" type="text" value={cep} onChange={(e) => setCep(e.target.value)} required />
                 </Field>
                 <Field>
                   <label htmlFor="number">Número</label>
-                  <input id="number" type="text" required />
+                  <input id="number" type="text" value={number} onChange={(e) => setNumber(e.target.value)} required />
                 </Field>
               </TwoColumns>
               <Field>
-                <label htmlFor="complement">Complemento (opcional)</label>
-                <input id="complement" type="text" />
+                <label htmlFor="complement">Complemento</label>
+                <input id="complement" type="text" value={complement} onChange={(e) => setComplement(e.target.value)} />
               </Field>
               <Actions>
                 <PrimaryAction type="submit">Continuar com o pagamento</PrimaryAction>
@@ -152,31 +230,34 @@ const Checkout = ({ isOpen, onClose }: Props) => {
             <DeliveryForm onSubmit={handleFinish}>
               <Field>
                 <label htmlFor="cardName">Nome no cartão</label>
-                <input id="cardName" type="text" required />
+                <input id="cardName" type="text" value={cardName} onChange={(e) => setCardName(e.target.value)} required />
               </Field>
               <PaymentRowCvv>
                 <Field>
                   <label htmlFor="cardNumber">Número do cartão</label>
-                  <input id="cardNumber" type="text" required />
+                  <input id="cardNumber" type="text" value={cardNumber} onChange={(e) => setCardNumber(e.target.value)} required />
                 </Field>
                 <Field>
                   <label htmlFor="cvv">CVV</label>
-                  <input id="cvv" type="text" required />
+                  <input id="cvv" type="text" value={cvv} onChange={(e) => setCvv(e.target.value)} required />
                 </Field>
               </PaymentRowCvv>
               <TwoColumns>
                 <Field>
                   <label htmlFor="expiresMonth">Mês de vencimento</label>
-                  <input id="expiresMonth" type="text" required />
+                  <input id="expiresMonth" type="text" value={expiresMonth} onChange={(e) => setExpiresMonth(e.target.value)} required />
                 </Field>
                 <Field>
                   <label htmlFor="expiresYear">Ano de vencimento</label>
-                  <input id="expiresYear" type="text" required />
+                  <input id="expiresYear" type="text" value={expiresYear} onChange={(e) => setExpiresYear(e.target.value)} required />
                 </Field>
               </TwoColumns>
+              {requestError && <SuccessText>{requestError}</SuccessText>}
               <Actions>
-                <PrimaryAction type="submit">Finalizar pagamento</PrimaryAction>
-                <SecondaryAction type="button" onClick={() => setStep('delivery')}>
+                <PrimaryAction type="submit" disabled={isSubmitting}>
+                  {isSubmitting ? 'Finalizando...' : 'Finalizar pagamento'}
+                </PrimaryAction>
+                <SecondaryAction type="button" onClick={() => setStep('delivery')} disabled={isSubmitting}>
                   Voltar para a entrega
                 </SecondaryAction>
               </Actions>
@@ -186,17 +267,20 @@ const Checkout = ({ isOpen, onClose }: Props) => {
 
         {step === 'success' && (
           <>
-            <Title>Pedido realizado - ORDER_ID</Title>
+            <Title>Pedido realizado - {orderId}</Title>
             <SuccessText>
               Estamos felizes em informar que seu pedido já está em processo de preparação e, em breve, será entregue no endereço fornecido.
-              <br /><br />
+              <br />
+              <br />
               Gostaríamos de ressaltar que nossos entregadores não estão autorizados a realizar cobranças extras.
-              <br /><br />
-              Lembre-se da importância de higienizar as mãos após o recebimento do seu pedido, garantindo assim sua segurança e bem-estar.
-              <br /><br />
-              Esperamos que desfrute de uma ótima experiência gastronômica. Bom apetite!
+              <br />
+              <br />
+              Lembre-se da importância de higienizar as mãos após o recebimento do pedido, garantindo assim sua segurança e bem-estar durante a refeição.
+              <br />
+              <br />
+              Esperamos que desfrute de uma deliciosa e agradável experiência gastronômica. Bom apetite!
             </SuccessText>
-            <PrimaryAction type="button" onClick={handleClose}>
+            <PrimaryAction type="button" onClick={handleConclude}>
               Concluir
             </PrimaryAction>
           </>

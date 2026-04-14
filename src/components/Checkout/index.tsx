@@ -76,6 +76,9 @@ const Checkout = ({ isOpen, onClose }: Props) => {
     }).format(price)
   }
 
+  const onlyNumbers = (value: string) => value.replace(/\D/g, '')
+  const onlyLetters = (value: string) => value.replace(/[^A-Za-zÀ-ÿ\s]/g, '')
+
   const handleFinish = async (e: FormEvent) => {
     e.preventDefault()
     e.stopPropagation()
@@ -198,16 +201,42 @@ const Checkout = ({ isOpen, onClose }: Props) => {
               </Field>
               <Field>
                 <label htmlFor="city">Cidade</label>
-                <input id="city" type="text" value={city} onChange={(e) => setCity(e.target.value)} required />
+                <input
+                  id="city"
+                  type="text"
+                  value={city}
+                  onChange={(e) => setCity(onlyLetters(e.target.value))}
+                  pattern="[A-Za-zÀ-ÿ\s]+"
+                  title="Digite apenas letras"
+                  required
+                />
               </Field>
               <TwoColumns>
                 <Field>
                   <label htmlFor="cep">CEP</label>
-                  <input id="cep" type="text" value={cep} onChange={(e) => setCep(e.target.value)} required />
+                  <input
+                    id="cep"
+                    type="text"
+                    value={cep}
+                    onChange={(e) => setCep(onlyNumbers(e.target.value).slice(0, 8))}
+                    inputMode="numeric"
+                    pattern="[0-9]{8}"
+                    minLength={8}
+                    maxLength={8}
+                    required
+                  />
                 </Field>
                 <Field>
                   <label htmlFor="number">Número</label>
-                  <input id="number" type="text" value={number} onChange={(e) => setNumber(e.target.value)} required />
+                  <input
+                    id="number"
+                    type="text"
+                    value={number}
+                    onChange={(e) => setNumber(onlyNumbers(e.target.value))}
+                    inputMode="numeric"
+                    pattern="[0-9]+"
+                    required
+                  />
                 </Field>
               </TwoColumns>
               <Field>
@@ -230,26 +259,76 @@ const Checkout = ({ isOpen, onClose }: Props) => {
             <DeliveryForm onSubmit={handleFinish}>
               <Field>
                 <label htmlFor="cardName">Nome no cartão</label>
-                <input id="cardName" type="text" value={cardName} onChange={(e) => setCardName(e.target.value)} required />
+                <input
+                  id="cardName"
+                  type="text"
+                  value={cardName}
+                  onChange={(e) => setCardName(onlyLetters(e.target.value).slice(0, 30))}
+                  pattern="[A-Za-zÀ-ÿ\s]{3,30}"
+                  minLength={3}
+                  maxLength={30}
+                  title="Digite entre 3 e 30 letras"
+                  required
+                />
               </Field>
               <PaymentRowCvv>
                 <Field>
                   <label htmlFor="cardNumber">Número do cartão</label>
-                  <input id="cardNumber" type="text" value={cardNumber} onChange={(e) => setCardNumber(e.target.value)} required />
+                  <input
+                    id="cardNumber"
+                    type="text"
+                    value={cardNumber}
+                    onChange={(e) => setCardNumber(onlyNumbers(e.target.value).slice(0, 16))}
+                    inputMode="numeric"
+                    pattern="[0-9]{16}"
+                    minLength={16}
+                    maxLength={16}
+                    required
+                  />
                 </Field>
                 <Field>
                   <label htmlFor="cvv">CVV</label>
-                  <input id="cvv" type="text" value={cvv} onChange={(e) => setCvv(e.target.value)} required />
+                  <input
+                    id="cvv"
+                    type="text"
+                    value={cvv}
+                    onChange={(e) => setCvv(onlyNumbers(e.target.value).slice(0, 3))}
+                    inputMode="numeric"
+                    pattern="[0-9]{3}"
+                    minLength={3}
+                    maxLength={3}
+                    required
+                  />
                 </Field>
               </PaymentRowCvv>
               <TwoColumns>
                 <Field>
                   <label htmlFor="expiresMonth">Mês de vencimento</label>
-                  <input id="expiresMonth" type="text" value={expiresMonth} onChange={(e) => setExpiresMonth(e.target.value)} required />
+                  <input
+                    id="expiresMonth"
+                    type="text"
+                    value={expiresMonth}
+                    onChange={(e) => setExpiresMonth(onlyNumbers(e.target.value).slice(0, 2))}
+                    inputMode="numeric"
+                    pattern="[0-9]{2}"
+                    minLength={2}
+                    maxLength={2}
+                    required
+                  />
                 </Field>
                 <Field>
                   <label htmlFor="expiresYear">Ano de vencimento</label>
-                  <input id="expiresYear" type="text" value={expiresYear} onChange={(e) => setExpiresYear(e.target.value)} required />
+                  <input
+                    id="expiresYear"
+                    type="text"
+                    value={expiresYear}
+                    onChange={(e) => setExpiresYear(onlyNumbers(e.target.value).slice(0, 4))}
+                    inputMode="numeric"
+                    pattern="[0-9]{4}"
+                    minLength={4}
+                    maxLength={4}
+                    required
+                  />
                 </Field>
               </TwoColumns>
               {requestError && <SuccessText>{requestError}</SuccessText>}
